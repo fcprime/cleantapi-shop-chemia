@@ -3409,7 +3409,7 @@ function ProductModal({
           </div>
           <div className="modal-share">
             <button type="button" className="modal-share-btn" onClick={shareProduct}>
-              <span aria-hidden="true">↗</span> {t.shareProduct}
+              <span aria-hidden="true">↗︎</span> {t.shareProduct}
             </button>
             <a
               className="modal-ask-btn"
@@ -3417,7 +3417,7 @@ function ProductModal({
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span aria-hidden="true">✈</span> {t.askVitalii}
+              <span aria-hidden="true">✈︎</span> {t.askVitalii}
             </a>
           </div>
           {related.length > 0 && (

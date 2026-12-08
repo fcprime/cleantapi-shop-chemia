@@ -671,3 +671,5 @@ footer .footer-grid{grid-template-columns:minmax(220px,1fr) minmax(320px,1.25fr)
 /* Search clear button: inside the field on desktop, system one on phones */
 @media(min-width:701px){.hero-search-clear{top:15px;right:140px;width:26px;height:26px;font-size:18px;background:#f0f4f1;color:#7a8a83}.hero-search-clear:hover{background:#e2e9e4;color:#34433c}.hero-search input{padding-right:52px}}
 @media(max-width:700px){.hero-search-clear{display:none}.hero-search input{padding-right:12px}.hero-search input::-webkit-search-cancel-button{display:block;-webkit-appearance:searchfield-cancel-button}}
+/* Phone: the card must never get wider than the screen (iOS Safari) */
+@media(max-width:700px){.product-modal{grid-template-columns:minmax(0,1fr);overflow-x:hidden;max-width:100vw}.modal-media,.modal-copy{min-width:0;max-width:100%}.modal-copy{overflow-wrap:anywhere}.modal-share>*{min-width:0;white-space:normal;text-align:center}}
