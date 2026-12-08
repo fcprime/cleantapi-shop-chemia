@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CookieConsent from "./components/CookieConsent";
 
 type Language = "ua" | "ru";
@@ -963,6 +963,13 @@ const copy = {
     searchButton: "Знайти",
     searchProducts: "Пошук: назва, бренд або тип плями",
     clearSearch: "Очистити пошук",
+    shareProduct: "Поділитись",
+    linkCopied: "Посилання скопійовано",
+    askVitalii: "Запитати Віталія про цей товар",
+    askVitaliiText: "Вітаю! Хочу запитати про товар",
+    showAllResults: "Показати всі результати",
+    nothingFound: "Нічого не знайшли?",
+    askInTelegram: "Напишіть Віталію в Telegram →",
     shownProducts: "Показано",
     ofProducts: "із",
     productsWord: "товарів",
@@ -1128,6 +1135,13 @@ const copy = {
     searchButton: "Найти",
     searchProducts: "Поиск: название, бренд или тип пятна",
     clearSearch: "Очистить поиск",
+    shareProduct: "Поделиться",
+    linkCopied: "Ссылка скопирована",
+    askVitalii: "Спросить Виталия об этом товаре",
+    askVitaliiText: "Здравствуйте! Хочу спросить о товаре",
+    showAllResults: "Показать все результаты",
+    nothingFound: "Ничего не нашли?",
+    askInTelegram: "Напишите Виталию в Telegram →",
     shownProducts: "Показано",
     ofProducts: "из",
     productsWord: "товаров",
@@ -1411,6 +1425,77 @@ export default function Home() {
     });
   }, [products, searchIndex, category, subCategory, problem, search]);
   const visibleProducts = filtered.slice(0, visibleCount);
+
+  // Product links: opening a card puts ?product=<id> in the address, so the
+  // link can be shared and the phone's Back button closes the card.
+  const productPushedRef = useRef(false);
+  const productUrl = (id: string | null) => {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("product", id);
+    else url.searchParams.delete("product");
+    url.hash = "";
+    return `${url.pathname}${url.search}`;
+  };
+  const openProduct = useCallback((product: Product) => {
+    setSelectedProduct(product);
+    const current = new URLSearchParams(window.location.search).get("product");
+    if (current === product.id) return;
+    if (productPushedRef.current) {
+      window.history.replaceState({ product: product.id }, "", productUrl(product.id));
+    } else {
+      window.history.pushState({ product: product.id }, "", productUrl(product.id));
+      productPushedRef.current = true;
+    }
+  }, []);
+  const closeProduct = useCallback(() => {
+    if (productPushedRef.current) {
+      productPushedRef.current = false;
+      window.history.back();
+    } else {
+      window.history.replaceState(null, "", productUrl(null));
+    }
+    setSelectedProduct(null);
+  }, []);
+  useEffect(() => {
+    const onPop = () => {
+      const id = new URLSearchParams(window.location.search).get("product");
+      const found = id ? products.find((p) => p.id === id) : undefined;
+      productPushedRef.current = false;
+      setSelectedProduct(found || null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [products]);
+  const initialProductOpenedRef = useRef(false);
+  useEffect(() => {
+    if (initialProductOpenedRef.current || !products.length) return;
+    initialProductOpenedRef.current = true;
+    const id = new URLSearchParams(window.location.search).get("product");
+    const found = id ? products.find((p) => p.id === id) : undefined;
+    // Opening a shared link: show that product's card right away.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (found) setSelectedProduct(found);
+  }, [products]);
+
+  // Suggestions under the hero search field.
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const suggestions = useMemo(() => {
+    const tokens = searchTokens(search);
+    if (!tokens.length) return [];
+    return products
+      .filter((p) => {
+        const entry = searchIndex.get(p.id);
+        return entry ? matchesSearch(entry, tokens) : false;
+      })
+      .sort((a, b) => {
+        const availability =
+          Number(a.status === "waiting") - Number(b.status === "waiting");
+        if (availability) return availability;
+        const ea = searchIndex.get(a.id);
+        const eb = searchIndex.get(b.id);
+        return (eb ? titleScore(eb, tokens) : 0) - (ea ? titleScore(ea, tokens) : 0);
+      });
+  }, [products, searchIndex, search]);
   const bundleProducts = useMemo<Product[]>(
     () =>
       bundles.map((bundle) => ({
@@ -1498,6 +1583,7 @@ export default function Home() {
   };
   const submitQuickSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setSuggestOpen(false);
     if (!search.trim()) return;
     window.setTimeout(() => {
       window.location.hash = "catalog-results";
@@ -1632,8 +1718,19 @@ export default function Home() {
                   <input
                     type="search"
                     value={search}
-                    onChange={(event) => updateQuickSearch(event.target.value)}
+                    onChange={(event) => {
+                      updateQuickSearch(event.target.value);
+                      setSuggestOpen(true);
+                    }}
+                    onFocus={() => setSuggestOpen(true)}
+                    onBlur={() => window.setTimeout(() => setSuggestOpen(false), 150)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") setSuggestOpen(false);
+                    }}
                     placeholder={t.quickSearchHint}
+                    autoComplete="off"
+                    aria-autocomplete="list"
+                    aria-expanded={suggestOpen && Boolean(search.trim())}
                   />
                 </label>
                 {search && (
@@ -1650,6 +1747,52 @@ export default function Home() {
                 <button type="submit" className="hero-search-submit">
                   {t.searchButton} <span>→</span>
                 </button>
+                {suggestOpen && search.trim() && !loading && (
+                  <div className="search-suggest" role="listbox">
+                    {suggestions.length ? (
+                      <>
+                        {suggestions.slice(0, 6).map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            role="option"
+                            aria-selected="false"
+                            className="search-suggest-item"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              setSuggestOpen(false);
+                              openProduct(p);
+                            }}
+                          >
+                            <img src={p.image} alt="" loading="lazy" />
+                            <span>
+                              <strong>{productName(p, lang)}</strong>
+                              <small>{p.brand}</small>
+                            </span>
+                            <em>{money(p.sizes[0]?.price || p.price, currency, eurRate)}</em>
+                          </button>
+                        ))}
+                        <button
+                          type="submit"
+                          className="search-suggest-all"
+                          onMouseDown={(event) => event.preventDefault()}
+                        >
+                          {t.showAllResults} ({suggestions.length}) →
+                        </button>
+                      </>
+                    ) : (
+                      <a
+                        className="search-suggest-empty"
+                        href={`https://t.me/Vitaliiivanovich?text=${encodeURIComponent(search.trim())}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>{t.nothingFound}</span>
+                        <strong>{t.askInTelegram}</strong>
+                      </a>
+                    )}
+                  </div>
+                )}
               </form>
             </div>
             <div className="hero-buttons">
@@ -1987,7 +2130,7 @@ export default function Home() {
                         eurRate={eurRate}
                         onAdd={add}
                         onChangeQty={changeProductQty}
-                        onDetails={setSelectedProduct}
+                        onDetails={openProduct}
                       />
                     ))}
                   </div>
@@ -2295,13 +2438,17 @@ export default function Home() {
           currency={currency}
           eurRate={eurRate}
           allProducts={products}
-          onClose={() => setSelectedProduct(null)}
+          onClose={closeProduct}
           onAdd={add}
-          onOpen={setSelectedProduct}
+          onOpen={openProduct}
+          onToast={(text) => {
+            setToast(text);
+            window.setTimeout(() => setToast(""), 1800);
+          }}
           cartCount={count}
           cartTotal={money(total, currency, eurRate)}
           onOpenCart={() => {
-            setSelectedProduct(null);
+            closeProduct();
             setCartOpen(true);
           }}
         />
@@ -3092,6 +3239,7 @@ function ProductModal({
   onClose,
   onAdd,
   onOpen,
+  onToast,
   cartCount,
   cartTotal,
   onOpenCart,
@@ -3105,11 +3253,56 @@ function ProductModal({
   onClose: () => void;
   onAdd: (p: Product, size: string) => void;
   onOpen: (p: Product) => void;
+  onToast: (text: string) => void;
   cartCount: number;
   cartTotal: string;
   onOpenCart: () => void;
 }) {
   const [added, setAdded] = useState(false);
+  const productLink = () => {
+    const url = new URL(window.location.href);
+    url.search = "";
+    url.hash = "";
+    url.searchParams.set("product", product.id);
+    return url.toString();
+  };
+  const copyLink = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = link;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    onToast(t.linkCopied);
+  };
+  const shareProduct = async () => {
+    const link = productLink();
+    const title = `${product.brand} ${productName(product, lang)}`;
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
+    if (isTouch && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title,
+          text: `${title} — ${money(price, currency, eurRate)}`,
+          url: link,
+        });
+      } catch {
+        // Closing the share sheet is not an error.
+      }
+      return;
+    }
+    await copyLink(link);
+  };
+  const askLink = () =>
+    `https://t.me/Vitaliiivanovich?text=${encodeURIComponent(
+      `${t.askVitaliiText}: ${product.brand} ${productName(product, lang)}\n${productLink()}`,
+    )}`;
   const related = relatedProducts(product, allProducts);
   const [size, setSize] = useState(product.sizes[0]?.label || "1 шт.");
   const [photo, setPhoto] = useState(0);
@@ -3213,6 +3406,19 @@ function ProductModal({
                 <strong>{t.checkoutShort} →</strong>
               </button>
             )}
+          </div>
+          <div className="modal-share">
+            <button type="button" className="modal-share-btn" onClick={shareProduct}>
+              <span aria-hidden="true">↗︎</span> {t.shareProduct}
+            </button>
+            <a
+              className="modal-ask-btn"
+              href={askLink()}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span aria-hidden="true">✈︎</span> {t.askVitalii}
+            </a>
           </div>
           {related.length > 0 && (
             <div className="modal-together">
