@@ -1223,7 +1223,6 @@ export default function Home() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartHydrated, setCartHydrated] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [telegramResume, setTelegramResume] = useState<TelegramResume | null>(null);
   const [orderComplete, setOrderComplete] = useState<false | ContactMethod>(false);
@@ -1610,7 +1609,6 @@ export default function Home() {
     setSearch("");
     setVisibleCount(12);
     setFullCatalogOpen(true);
-    setMobileMenuOpen(false);
     window.setTimeout(() => {
       window.location.hash = "catalog-results";
       jumpResults();
@@ -1657,16 +1655,6 @@ export default function Home() {
               </button>
             </div>
             <button
-              className="mobile-menu-button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-expanded={mobileMenuOpen}
-              aria-label={mobileMenuOpen ? "Закрити меню" : "Відкрити меню"}
-            >
-              <span></span>
-              <span></span>
-              <span></span>
-            </button>
-            <button
               className="cart-button"
               onClick={() => setCartOpen(true)}
               aria-label={t.cart}
@@ -1677,32 +1665,15 @@ export default function Home() {
             </button>
           </div>
         </div>
-      </header>
-      {mobileMenuOpen && (
-        <nav className="mobile-nav" aria-label="Мобільне меню">
-          <button
-            onClick={() => {
-              setMobileMenuOpen(false);
-              jumpCatalog();
-            }}
-          >
-            {t.catalog}
-            <span>→</span>
-          </button>
-          <button onClick={() => selectCategory("sets")}>
-            {t.sets}
-            <span>→</span>
-          </button>
-          <button onClick={() => selectCategory("videos")}>
-            {t.videos}
-            <span>→</span>
-          </button>
-          <button onClick={() => selectCategory("training")}>
-            {t.training}
-            <span>→</span>
-          </button>
+        <nav className="chip-nav" aria-label="Розділи">
+          <div className="chip-nav-track">
+            <button className="chip-accent" onClick={jumpCatalog}>{t.catalog}</button>
+            <button onClick={() => selectCategory("sets")}>{t.sets}</button>
+            <button onClick={() => selectCategory("videos")}>{t.videos}</button>
+            <button onClick={() => selectCategory("training")}>{t.training}</button>
+          </div>
         </nav>
-      )}
+      </header>
 
       <section className="hero">
         <div className="container hero-grid">
